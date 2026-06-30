@@ -30,7 +30,7 @@ func (d *DAG) Execute(ctx context.Context) {
 		}
 
 		if len(ready) == 0 {
-			log.Println("❌ Deadlock detected in DAG")
+			log.Println("[dag] ❌ Deadlock detected in DAG")
 			for name := range d.Nodes {
 				if !completed[name] {
 					log.Println("Pending node:", name)
@@ -47,10 +47,10 @@ func (d *DAG) Execute(ctx context.Context) {
 			go func(n *Node) {
 				defer wg.Done()
 
-				log.Println("▶ Running:", n.Name)
+				log.Printf("[dag] ▶ running: %s", n.Name)
 
 				if err := n.Run(ctx); err != nil {
-					log.Printf("❌ Node failed: %s, err: %v\n", n.Name, err)
+					log.Printf("[dag] ❌ failed: %s err=%v", n.Name, err)
 					return
 				}
 
@@ -58,7 +58,7 @@ func (d *DAG) Execute(ctx context.Context) {
 				completed[n.Name] = true
 				mu.Unlock()
 
-				log.Println("✅ Completed:", n.Name)
+				log.Printf("[dag] ✅ completed: %s", n.Name)
 			}(node)
 		}
 

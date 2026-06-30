@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"log"
+	"time"
 
 	"kubeintel/internal/db"
 	"kubeintel/internal/prometheus"
@@ -12,54 +13,51 @@ type NodeJob struct {
 	Client      *prometheus.Client
 	Repo        *db.NodeRepo
 	ClusterRepo *db.ClusterRepo
+	Start       time.Time
+	End         time.Time
+	ClusterName string // fallback for single-cluster sources
 }
 
 func (j *NodeJob) Run(ctx context.Context) error {
-	query := `kube_node_info`
-
-	results, err := j.Client.Query(ctx, query)
+	if ok, err := j.Repo.HasAnyData(ctx); err == nil && ok {
+		log.Println("nodes: data exists, skipping")
+		return nil
+	}
+	results, err := j.Client.QueryRange(ctx,
+		`kube_node_info`,
+		j.Start, j.End, "1h")
 	if err != nil {
 		return err
 	}
-
-	nodeMap := make(map[string]db.NodeInput)
 
 	clusterMap, err := j.ClusterRepo.GetClusterMap(ctx)
 	if err != nil {
 		return err
 	}
 
+	nodeMap := make(map[string]db.NodeInput)
 	for _, r := range results {
 		m := r.Metric
-
-		cluster := m["cluster"]
+		cluster := clusterLabel(m, j.ClusterName)
 		node := m["node"]
-		provider := m["cloud"]
-
-		if cluster == "" || node == "" || provider == "" {
+		if cluster == "" || node == "" {
 			continue
 		}
-
-		clusterId, ok := clusterMap[cluster]
+		clusterID, ok := clusterMap[cluster]
 		if !ok {
 			continue
 		}
-
-		key := cluster + ":" + node
-
-		nodeMap[key] = db.NodeInput{
-			ClusterId: clusterId,
+		nodeMap[cluster+":"+node] = db.NodeInput{
+			ClusterId: clusterID,
 			Name:      node,
 		}
 	}
 
-	log.Println("Nodes extracted:", len(nodeMap))
-
+	log.Printf("nodes extracted: %d", len(nodeMap))
 	for _, n := range nodeMap {
 		if err := j.Repo.Upsert(ctx, n); err != nil {
 			return err
 		}
 	}
-
 	return nil
 }

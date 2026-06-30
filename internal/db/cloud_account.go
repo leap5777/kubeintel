@@ -16,6 +16,12 @@ type CloudAccount struct {
 	Name      string
 }
 
+func (r *CloudAccountRepo) HasAnyData(ctx context.Context) (bool, error) {
+	var exists bool
+	err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM cloud_accounts)`).Scan(&exists)
+	return exists, err
+}
+
 func (r *CloudAccountRepo) Upsert(ctx context.Context, acc CloudAccount) error {
 	query := `
 	INSERT INTO cloud_accounts (provider, account_id, name)

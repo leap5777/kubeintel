@@ -16,6 +16,12 @@ type NamespaceInput struct {
 	Name      string
 }
 
+func (r *NamespaceRepo) HasAnyData(ctx context.Context) (bool, error) {
+	var exists bool
+	err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM namespaces)`).Scan(&exists)
+	return exists, err
+}
+
 func (r *NamespaceRepo) Upsert(ctx context.Context, n NamespaceInput) error {
 	query := `
 	INSERT INTO namespaces (cluster_id, name)

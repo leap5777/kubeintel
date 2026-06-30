@@ -136,5 +136,30 @@ CREATE TABLE workload_metrics (
         PRIMARY KEY(workload_id, timestamp)
 );
 
+CREATE TABLE cloud_pricing (
+      -- identity
+      provider        TEXT        NOT NULL,  -- 'aws','gcp','azure','digitalocean'
+      region          TEXT        NOT NULL,
+      instance_type   TEXT        NOT NULL,
+      os              TEXT        NOT NULL,  -- 'linux','windows','NA' for non-compute
+      price_type      TEXT        NOT NULL,  -- 'ondemand','spot','reserved','preemptible'
 
+      -- always queried / filtered on
+      usd_per_hour    NUMERIC(12,8) NOT NULL,
+      vcpu            NUMERIC(6,2),
+      memory_gb       NUMERIC(10,3),
+      gpu_count       SMALLINT,
+      gpu_type        TEXT,
+
+      -- provider-specific but commonly used
+      sku             TEXT,          -- AWS SKU, GCP SKU ID, Azure meter ID
+      instance_family TEXT,          -- m5, n2, Dsv3 etc.
+      storage_type    TEXT,          -- 'SSD','HDD','NVMe','NA'
+
+      -- freshness
+      fetched_at      TIMESTAMPTZ NOT NULL,
+      source_url      TEXT,
+
+      PRIMARY KEY (provider, region, instance_type, os, price_type)
+);
 

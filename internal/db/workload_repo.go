@@ -16,6 +16,12 @@ type WorkloadInput struct {
 	Name        string
 }
 
+func (r *WorkloadRepo) HasAnyData(ctx context.Context) (bool, error) {
+	var exists bool
+	err := r.Pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM workloads)`).Scan(&exists)
+	return exists, err
+}
+
 func (r *WorkloadRepo) Upsert(ctx context.Context, w WorkloadInput) error {
 	query := `
 	INSERT INTO workloads (namespace_id, name, type)
